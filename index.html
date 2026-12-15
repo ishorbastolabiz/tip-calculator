@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- Makes the page scale properly on phones -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tip Calculator</title>
+
+  <!-- ===================== CSS (the styling) ===================== -->
+  <style>
+    /* Apply the same box sizing to every element so widths include padding */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;               /* Flexbox lets us center the card */
+      align-items: center;         /* vertical centering */
+      justify-content: center;     /* horizontal centering */
+      background: #e8f1f2;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #1f3a3d;
+      padding: 16px;
+    }
+
+    /* The white box that holds everything */
+    .card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 420px;
+      padding: 28px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      font-size: 1.6rem;
+      text-align: center;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+
+    /* Each group of label + input */
+    .field {
+      margin-bottom: 20px;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 1.1rem;
+      border: 2px solid #cfe0e2;
+      border-radius: 8px;
+      outline: none;
+    }
+
+    /* Highlight the box you're typing in */
+    input[type="number"]:focus {
+      border-color: #26a69a;
+    }
+
+    /* Grid of tip buttons: 3 per row */
+    .tip-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .tip-buttons button {
+      padding: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: #1f3a3d;
+      color: #ffffff;
+      cursor: pointer;
+    }
+
+    .tip-buttons button:hover {
+      background: #2e5559;
+    }
+
+    /* The button that is currently selected gets this class */
+    .tip-buttons button.active {
+      background: #26a69a;
+    }
+
+    /* The custom % box sits inside the grid like a button */
+    .tip-buttons input {
+      padding: 10px;
+      font-size: 1rem;
+      text-align: center;
+    }
+
+    /* Red error text (hidden unless there's a problem) */
+    .error {
+      color: #d9534f;
+      font-size: 0.85rem;
+      margin-top: 4px;
+      min-height: 1em;
+    }
+
+    /* The dark results panel */
+    .results {
+      background: #1f3a3d;
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;   /* label on left, number on right */
+      align-items: center;
+      padding: 6px 0;
+    }
+
+    .row span:last-child {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #7fe0d4;
+    }
+
+    /* Make the per-person amount stand out the most */
+    .row.highlight span:last-child {
+      font-size: 1.8rem;
+    }
+
+    .reset {
+      width: 100%;
+      margin-top: 16px;
+      padding: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: #26a69a;
+      color: #ffffff;
+      cursor: pointer;
+    }
+
+    .reset:hover {
+      background: #1e8a80;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================== HTML (the structure) ===================== -->
+  <!-- Each element JavaScript needs to read or change has an "id"
+       so we can find it with document.getElementById(...) -->
+  <main class="card">
+    <h1>Tip Calculator</h1>
+
+    <!-- 1. Bill amount -->
+    <div class="field">
+      <label for="bill">Bill amount ($)</label>
+      <input type="number" id="bill" placeholder="0.00" min="0" step="0.01">
+      <div class="error" id="bill-error"></div>
+    </div>
+
+    <!-- 2. Tip percentage -->
+    <div class="field">
+      <label>Tip %</label>
+      <div class="tip-buttons">
+        <!-- data-tip stores the percentage on each button.
+             JavaScript reads it with button.dataset.tip -->
+        <button type="button" data-tip="10">10%</button>
+        <button type="button" data-tip="15" class="active">15%</button>
+        <button type="button" data-tip="18">18%</button>
+        <button type="button" data-tip="20">20%</button>
+        <input type="number" id="custom-tip" placeholder="Custom %" min="0" step="0.1">
+      </div>
+    </div>
+
+    <!-- 3. Number of people -->
+    <div class="field">
+      <label for="people">Number of people</label>
+      <input type="number" id="people" value="1" min="1" step="1">
+      <div class="error" id="people-error"></div>
+    </div>
+
+    <!-- 4. Results -->
+    <section class="results">
+      <div class="row">
+        <span>Tip</span>
+        <span id="tip-amount">–</span>
+      </div>
+      <div class="row">
+        <span>Total</span>
+        <span id="total-amount">–</span>
+      </div>
+      <div class="row highlight">
+        <span>Per person</span>
+        <span id="per-person">–</span>
+      </div>
+      <button type="button" class="reset" id="reset">Reset</button>
+    </section>
+  </main>
+
+  <!-- ===================== JavaScript (the behaviour) ===================== -->
+  <!-- The script is at the bottom of <body> so the HTML above already exists
+       when this code runs. Otherwise getElementById would find nothing. -->
+  <script>
+    // ---------------------------------------------------------------
+    // STEP 1: Grab the HTML elements we need, and keep them in variables.
+    // "const" means the variable will always point to the same element.
+    // ---------------------------------------------------------------
+    const billInput      = document.getElementById("bill");
+    const customTipInput = document.getElementById("custom-tip");
+    const peopleInput    = document.getElementById("people");
+    const billError      = document.getElementById("bill-error");
+    const peopleError    = document.getElementById("people-error");
+    const tipAmountEl    = document.getElementById("tip-amount");
+    const totalAmountEl  = document.getElementById("total-amount");
+    const perPersonEl    = document.getElementById("per-person");
+    const resetButton    = document.getElementById("reset");
+
+    // querySelectorAll finds ALL elements matching a CSS selector.
+    // Here: every <button> inside the .tip-buttons box.
+    const tipButtons = document.querySelectorAll(".tip-buttons button");
+
+    // ---------------------------------------------------------------
+    // STEP 2: Remember which tip percentage is selected.
+    // "let" (unlike const) lets us change the value later.
+    // We start at 15 because the 15% button has class="active" in the HTML.
+    // ---------------------------------------------------------------
+    let selectedTip = 15;
+
+    // ---------------------------------------------------------------
+    // STEP 3: A helper that turns a number into money text.
+    // toFixed(2) always gives 2 decimal places: 4.5 -> "4.50"
+    // ---------------------------------------------------------------
+    function formatMoney(amount) {
+      return "$" + amount.toFixed(2);
+    }
+
+    // ---------------------------------------------------------------
+    // STEP 4: The main function. It reads the inputs, does the maths,
+    // and writes the answers onto the page. We call it every time
+    // something changes.
+    // ---------------------------------------------------------------
+    function calculate() {
+      // Input boxes always give us TEXT (e.g. "50"), even type="number".
+      // parseFloat turns text into a decimal number; parseInt into a whole number.
+      // If the box is empty, they return NaN ("Not a Number"),
+      // so "|| 0" means: "if that didn't work, use 0 instead".
+      const bill   = parseFloat(billInput.value) || 0;
+      const people = parseInt(peopleInput.value) || 0;
+
+      // Show or clear the people message first, so it is right even if
+      // we stop early below.
+      if (people < 1) {
+        peopleError.textContent = "Must be at least 1 person";
+      } else {
+        peopleError.textContent = "";
+      }
+
+      // No valid bill (empty, 0 or negative) means there is nothing to work out.
+      // Show dashes instead of results and stop here with "return".
+      if (bill <= 0) {
+        tipAmountEl.textContent   = "–";
+        totalAmountEl.textContent = "–";
+        perPersonEl.textContent   = "–";
+        return;
+      }
+      billError.textContent = ""; // the bill is valid, so hide the message
+
+      // The tip and total don't depend on the number of people,
+      // so work them out and show them first.
+      //   15% of $50 is 50 * 15 / 100 = 7.50
+      const tip   = bill * selectedTip / 100;
+      const total = bill + tip;
+
+      // textContent replaces the text inside an element.
+      tipAmountEl.textContent   = formatMoney(tip);
+      totalAmountEl.textContent = formatMoney(total);
+
+      // You can't split a bill between 0 people (dividing by 0 breaks maths),
+      // so stop here with "return".
+      if (people < 1) {
+        perPersonEl.textContent = "$0.00";
+        return;
+      }
+
+      // Split the total evenly
+      const perPerson = total / people;
+      perPersonEl.textContent = formatMoney(perPerson);
+    }
+
+    // This runs when a tip is picked. If the bill isn't valid, it shows the
+    // red message. calculate() hides the message once the bill is valid.
+    function checkBill() {
+      const bill = parseFloat(billInput.value) || 0;
+      if (bill <= 0) {
+        billError.textContent = "Please enter a bill amount greater than 0";
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // STEP 5: Make the tip buttons clickable.
+    // forEach runs the code inside once for every button.
+    // ---------------------------------------------------------------
+    tipButtons.forEach(function (button) {
+      // addEventListener says: "when this button is clicked, run this function"
+      button.addEventListener("click", function () {
+        // Read the number stored in data-tip="..." and save it
+        selectedTip = parseFloat(button.dataset.tip);
+
+        // Un-highlight every button, then highlight only the clicked one
+        tipButtons.forEach(function (b) {
+          b.classList.remove("active");
+        });
+        button.classList.add("active");
+
+        // A preset was picked, so empty the custom box
+        customTipInput.value = "";
+
+        checkBill();
+        calculate();
+      });
+    });
+
+    // ---------------------------------------------------------------
+    // STEP 6: The custom tip box.
+    // The "input" event fires on every keystroke, so results update live.
+    // ---------------------------------------------------------------
+    customTipInput.addEventListener("input", function () {
+      // Typing a custom value means no preset button is selected
+      tipButtons.forEach(function (b) {
+        b.classList.remove("active");
+      });
+
+      // Math.max(0, x) picks the bigger of 0 and x, so a negative tip becomes 0
+      selectedTip = Math.max(0, parseFloat(customTipInput.value) || 0);
+      checkBill();
+      calculate();
+    });
+
+    // ---------------------------------------------------------------
+    // STEP 7: Recalculate whenever the bill or number of people changes.
+    // We pass the calculate function itself (no brackets!) so the
+    // browser can call it later, each time the event happens.
+    // ---------------------------------------------------------------
+    billInput.addEventListener("input", calculate);
+    peopleInput.addEventListener("input", calculate);
+
+    // ---------------------------------------------------------------
+    // STEP 8: The Reset button puts everything back to the start.
+    // ---------------------------------------------------------------
+    resetButton.addEventListener("click", function () {
+      billInput.value = "";
+      billError.textContent = "";
+      customTipInput.value = "";
+      peopleInput.value = 1;
+      selectedTip = 15;
+
+      tipButtons.forEach(function (b) {
+        // classList.toggle(name, condition) adds the class if the
+        // condition is true and removes it if false.
+        b.classList.toggle("active", b.dataset.tip === "15");
+      });
+
+      calculate();
+    });
+
+    // Run once at the start so the results match the starting inputs
+    calculate();
+  </script>
+</body>
+</html>
